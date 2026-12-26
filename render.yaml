@@ -1,0 +1,55 @@
+# Render Blueprint for Twiggy Genie (FastAPI Commerce API + Remote MCP Server + PostgreSQL)
+# Deploy from GitHub via Render Dashboard -> New -> Blueprint.
+
+databases:
+  - name: twiggy-postgres
+    plan: free
+    databaseName: twiggy
+    user: twiggy
+
+services:
+  - type: web
+    name: twiggy-commerce-api
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install -r backend/requirements.txt -r mcp_server/requirements.txt
+    startCommand: bash scripts/start_api.sh
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: twiggy-postgres
+          property: connectionString
+      - key: TWIGGY_SECRET_KEY
+        generateValue: true
+      - key: TWIGGY_LOG_LEVEL
+        value: INFO
+      - key: TWIGGY_CORS_ORIGINS
+        sync: false # Set to your Vercel frontend URL, e.g. https://twiggy-genie.vercel.app
+      - key: GEMINI_API_KEY
+        sync: false # Set your Gemini API key in Render Dashboard
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: TWIGGY_MCP_SERVER_URL
+        sync: false # Optional: https://twiggy-mcp-server.onrender.com/mcp
+
+  - type: web
+    name: twiggy-mcp-server
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install -r backend/requirements.txt -r mcp_server/requirements.txt
+    startCommand: bash scripts/start_mcp.sh
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: twiggy-postgres
+          property: connectionString
+      - key: TWIGGY_SECRET_KEY
+        sync: false # Must match twiggy-commerce-api TWIGGY_SECRET_KEY for HS256 tokens
+      - key: TWIGGY_MCP_HOST
+        value: 0.0.0.0
+      - key: TWIGGY_LOG_LEVEL
+        value: INFO
